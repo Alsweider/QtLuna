@@ -24,6 +24,7 @@ program required.
 Set the style **first**, right after creating the `QApplication` and before any window exists:
 
 ```cpp
+// main.cpp
 #include <QApplication>
 
 int main(int argc, char *argv[])
