@@ -1,9 +1,5 @@
-# QtLuna
-Windows XP Luna style and window frames for Qt 6 Widgets.
-
-# Luna Style for Qt
-
-A Windows XP "Luna" look for **Qt 6 Widgets** applications. One plugin file, no changes to your
+# QtLuna - Luna Style for Qt
+A Windows XP Luna look for **Qt 6 Widgets** applications. One plugin file, no changes to your
 program required.
 
 ![Luna Blue preview](/luna-blue.png)
