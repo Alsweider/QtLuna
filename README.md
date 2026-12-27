@@ -47,20 +47,6 @@ int main(int argc, char *argv[])
     myprogram.exe -style luna
     set QT_STYLE_OVERRIDE=luna
 
-## Preview a form in Qt Creator
-
-Open a `.ui` file in Design mode.
-Choose **Tools → Form Editor → Preview in** (German **Extras → Formulareditor → Vorschau in**).
-
-* **Luna-Frame-Stil** shows Luna widgets and the XP frame on forms with a top-level layout,
-  including main windows. A form with absolutely positioned children and no top-level layout
-  keeps its native frame so the title bar cannot cover the controls.
-* **Luna-Stil** shows the widgets with the native window frame.
-
-This applies to the preview window only. Editing the form and running the application
-are independent of this choice. The plugin recognizes Designer previews by Qt's internal
-`_q_custom_style_disabled` property. Recheck preview behavior after Qt Creator upgrades.
-
 ### Visual references
 
 The active blue caption, frame edges and button placement follow the Windows XP Professional
