@@ -11,7 +11,7 @@ program required.
 
 ## Quick start
 
-1. Copy it into the `plugins\styles` folder of your Qt installation,
+1. Copy the `luna.dll` into the `plugins\styles` folder of your Qt installation,
    for example `C:\Qt\6.5.3\mingw_64\plugins\styles`.
 2. Start any Qt 6 Widgets program with:
 
