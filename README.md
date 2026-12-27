@@ -49,7 +49,7 @@ int main(int argc, char *argv[])
 
 ## Preview a form in Qt Creator
 
-Open a `.ui` file such as [Diashow.ui](example/Diashow.ui) in Design mode.
+Open a `.ui` file in Design mode.
 Choose **Tools → Form Editor → Preview in** (German **Extras → Formulareditor → Vorschau in**).
 
 * **Luna-Frame-Stil** shows Luna widgets and the XP frame on forms with a top-level layout,
