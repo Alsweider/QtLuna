@@ -43,6 +43,28 @@ Both Windows plugins also passed tests with Qt 6.12.1. On Windows, check your Qt
 
 In C++, call `QApplication::setStyle("luna-frame")` before creating your first window.
 
+
+<details>
+<summary>Example</summary>
+  
+```cpp
+// Example main.cpp of a Qt Widgets application
+#include "mainwindow.h"
+
+#include <QApplication>
+
+int main(int argc, char *argv[])
+{
+    QApplication a(argc, argv);
+    QApplication::setStyle("luna-frame"); // or "luna" for just the widgets
+    MainWindow w;
+    w.show();
+    return QApplication::exec();
+}
+```
+</details>
+
+
 ## Preview a form in Qt Creator on Windows
 
 Close Qt Creator. Put the matching DLL in its `bin\plugins\styles` folder. Restart Qt Creator, open a `.ui` file and choose **Tools → Form Editor → Preview in → Luna-Frame**.
