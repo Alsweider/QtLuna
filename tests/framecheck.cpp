@@ -33,6 +33,7 @@
 #include <QTabWidget>
 #include <QMainWindow>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QStyle>
 #include <QStyleFactory>
@@ -55,6 +56,32 @@ static void settle()
     loop.exec();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }
+
+#ifdef Q_OS_WIN
+// A successful hit test alone does not mean Windows will start resizing a
+// frameless window. End the native sizing loop before it can move the window.
+class ResizeProbe : public QAbstractNativeEventFilter
+{
+public:
+    explicit ResizeProbe(HWND hwnd) : window(hwnd) {}
+    HWND window;
+    bool started = false;
+    WPARAM command = 0;
+    bool nativeEventFilter(const QByteArray &type, void *message, qintptr *) override
+    {
+        const auto *msg = static_cast<MSG *>(message);
+        if (type != "windows_generic_MSG" || msg->hwnd != window)
+            return false;
+        if (msg->message == WM_SYSCOMMAND && (msg->wParam & 0xfff0) == SC_SIZE)
+            command = msg->wParam;
+        if (msg->message == WM_ENTERSIZEMOVE) {
+            started = true;
+            PostMessageW(window, WM_CANCELMODE, 0, 0);
+        }
+        return false;
+    }
+};
+#endif
 
 int main(int argc, char **argv)
 {
@@ -88,6 +115,32 @@ int main(int argc, char **argv)
     auto *title = w.findChild<QWidget *>("lunaTitleBar");
     VERIFY(title && title->isVisible());
     VERIFY(w.childAt(button->mapTo(&w, button->rect().center())) == button);
+    if (app.platformName() == "offscreen") {
+        // Offscreen has no system resize operation. Exercise the Qt fallback
+        // with a drag past the maximum size, keeping the opposite corner fixed.
+        const auto initial = w.geometry();
+        const auto maximum = w.maximumSize();
+        w.setMaximumSize(initial.size() + QSize(20, 10));
+        auto *corner = w.childAt(3, 3);
+        VERIFY(corner);
+        if (corner) {
+            const auto start = w.mapToGlobal(QPoint(3, 3));
+            const auto end = start - QPoint(40, 30);
+            QMouseEvent down(QEvent::MouseButtonPress, QPoint(3, 3), start,
+                             Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            app.sendEvent(corner, &down);
+            QMouseEvent move(QEvent::MouseMove, QPoint(-37, -27), end,
+                             Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            app.sendEvent(corner, &move);
+            QMouseEvent up(QEvent::MouseButtonRelease, QPoint(-17, -17), end,
+                           Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            app.sendEvent(corner, &up);
+            VERIFY(w.size() == w.maximumSize());
+            VERIFY(w.geometry().bottomRight() == initial.bottomRight());
+        }
+        w.setMaximumSize(maximum);
+        w.setGeometry(initial);
+    }
 #ifdef Q_OS_WIN
     if (app.platformName() == "windows") {
         HWND handle = reinterpret_cast<HWND>(w.winId());
@@ -101,6 +154,36 @@ int main(int argc, char **argv)
         VERIFY(hit(80,w.height()-2) == HTBOTTOM);
         VERIFY(hit(100,15) == HTCAPTION);
         VERIFY(hit(100,100) == HTCLIENT);
+        ResizeProbe probe(handle);
+        app.installNativeEventFilter(&probe);
+        const int right = w.width() - 3, bottom = w.height() - 3;
+        const struct { int x, y, code, direction; } cases[] = {
+            {2, 80, HTLEFT, WMSZ_LEFT}, {right, 80, HTRIGHT, WMSZ_RIGHT},
+            {80, 2, HTTOP, WMSZ_TOP}, {80, bottom, HTBOTTOM, WMSZ_BOTTOM},
+            {3, 3, HTTOPLEFT, WMSZ_TOPLEFT}, {right, 3, HTTOPRIGHT, WMSZ_TOPRIGHT},
+            {3, bottom, HTBOTTOMLEFT, WMSZ_BOTTOMLEFT},
+            {right, bottom, HTBOTTOMRIGHT, WMSZ_BOTTOMRIGHT}
+        };
+        for (const auto &edge : cases) {
+            VERIFY(hit(edge.x, edge.y) == edge.code);
+            POINT pt{qRound(edge.x * scale), qRound(edge.y * scale)};
+            ClientToScreen(handle, &pt);
+            probe.started = false;
+            probe.command = 0;
+            VERIFY(PostMessageW(handle, WM_NCLBUTTONDOWN, edge.code, MAKELPARAM(pt.x,pt.y)));
+            settle();
+            VERIFY(probe.started);
+            VERIFY(probe.command == WPARAM(SC_SIZE + edge.direction));
+        }
+        app.removeNativeEventFilter(&probe);
+        const auto min = w.minimumSize(), max = w.maximumSize();
+        w.setFixedWidth(w.width());
+        VERIFY(hit(2,80) == HTCLIENT);
+        VERIFY(hit(2,bottom) == HTBOTTOM);
+        w.setFixedHeight(w.height());
+        VERIFY(hit(2,bottom) == HTCLIENT);
+        w.setMinimumSize(min);
+        w.setMaximumSize(max);
         int clicks = 0;
         auto connection = QObject::connect(button, &QPushButton::clicked, [&] { ++clicks; });
         const QPoint pos = button->mapTo(&w, button->rect().center()) * scale;

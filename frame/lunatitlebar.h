@@ -51,6 +51,10 @@ public:
     Qt::Edges edges() const { return m_edges; }
 protected:
     void mousePressEvent(QMouseEvent *e) override;
+    void mouseMoveEvent(QMouseEvent *e) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
 private:
     Qt::Edges m_edges;
+    QPoint m_press;
+    QRect m_initial;
 };

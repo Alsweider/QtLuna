@@ -172,8 +172,47 @@ LunaEdge::LunaEdge(QWidget *parent, Qt::Edges edges)
 
 void LunaEdge::mousePressEvent(QMouseEvent *e)
 {
-    if (e->button() == Qt::LeftButton && window()->windowHandle())
-        window()->windowHandle()->startSystemResize(m_edges);
+    if (e->button() != Qt::LeftButton)
+        return;
+    m_initial = {};
+    auto *w = window();
+    if (w->isMaximized() || w->isFullScreen() || !w->windowHandle())
+        return;
+    if (!w->windowHandle()->startSystemResize(m_edges)) {
+        // Some window systems cannot start a native resize for a custom frame.
+        m_press = e->globalPosition().toPoint();
+        m_initial = w->geometry();
+    }
+}
+
+void LunaEdge::mouseMoveEvent(QMouseEvent *e)
+{
+    auto *w = window();
+    if (!m_initial.isValid() || !(e->buttons() & Qt::LeftButton) ||
+        w->isMaximized() || w->isFullScreen())
+        return;
+    const QPoint delta = e->globalPosition().toPoint() - m_press;
+    QRect next = m_initial;
+    if (m_edges & Qt::LeftEdge)
+        next.setLeft(next.left() + delta.x());
+    if (m_edges & Qt::RightEdge)
+        next.setRight(next.right() + delta.x());
+    if (m_edges & Qt::TopEdge)
+        next.setTop(next.top() + delta.y());
+    if (m_edges & Qt::BottomEdge)
+        next.setBottom(next.bottom() + delta.y());
+    next.setSize(next.size().expandedTo(w->minimumSize()).boundedTo(w->maximumSize()));
+    if (m_edges & Qt::LeftEdge)
+        next.moveRight(m_initial.right());
+    if (m_edges & Qt::TopEdge)
+        next.moveBottom(m_initial.bottom());
+    w->setGeometry(next);
+}
+
+void LunaEdge::mouseReleaseEvent(QMouseEvent *e)
+{
+    if (e->button() == Qt::LeftButton)
+        m_initial = {};
 }
 
 // ---------------------------------------------------------------------- Frame
@@ -236,7 +275,8 @@ LunaFrame::LunaFrame(QWidget *window)
 #ifdef Q_OS_WIN
     // On Windows the system hit test does the job of the resize strips, see nativeEventFilter():
     // no widget ever catches the mouse on the border.
-    m_nativeHitTest = !qEnvironmentVariableIsSet("LUNA_FRAME_NO_HITTEST");
+    m_nativeHitTest = QGuiApplication::platformName() == "windows" &&
+                      !qEnvironmentVariableIsSet("LUNA_FRAME_NO_HITTEST");
 #endif
     if (!m_nativeHitTest) {
         const Qt::Edges all[] = {
@@ -391,19 +431,21 @@ LunaFrame::Zone LunaFrame::zoneAt(const QPoint &p) const
 }
 
 #ifdef Q_OS_WIN
-// Windows asks the window what lies under the mouse (WM_NCHITTEST). For the border and
-// the bare title bar we answer "resize edge" / "caption": from there on Windows draws the
-// resize cursors, moves and resizes the window itself, and Qt is not involved at all.
+// A frameless HWND lacks WS_THICKFRAME. Returning a resize hit alone does
+// not start the Windows sizing loop on this kind of window.
 bool LunaFrame::nativeEventFilter(const QByteArray &eventType, void *message, qintptr *result)
 {
-    // Posted messages first pass through the dispatcher without a result slot.
-    // Wait for delivery to the HWND so we handle each message exactly once.
-    if (eventType != "windows_generic_MSG" || !message || !result || !m_window)
+    if (eventType != "windows_generic_MSG" || !message || !m_window)
         return false;
     const MSG *msg = static_cast<const MSG *>(message);
+    // Qt 6.5 delivers non-client mouse presses to application filters at
+    // dispatch, without a result slot. Other messages wait for HWND delivery.
+    if (!result && msg->message != WM_NCLBUTTONDOWN)
+        return false;
 
     if (!debugOn() && msg->message != WM_NCHITTEST && msg->message != WM_NCLBUTTONDBLCLK
-        && msg->message != WM_NCRBUTTONUP && msg->message != WM_SYSCOMMAND)
+        && msg->message != WM_NCRBUTTONUP && msg->message != WM_SYSCOMMAND
+        && msg->message != WM_NCLBUTTONDOWN && msg->message != WM_SETCURSOR)
         return false;
 
     // Only messages for our own window (effectiveWinId() does not create anything)
@@ -450,6 +492,24 @@ bool LunaFrame::nativeEventFilter(const QByteArray &eventType, void *message, qi
 
     if (m_window->isFullScreen())
         return false;
+    if (msg->message == WM_NCLBUTTONDOWN) {
+        if (!m_nativeHitTest || m_window->isMaximized() || msg->wParam < HTLEFT ||
+            msg->wParam > HTBOTTOMRIGHT || !m_window->windowHandle())
+            return false;
+        // Win32 orders the eight resize hit codes consecutively from HTLEFT.
+        static const Qt::Edges edges[] = {
+            Qt::LeftEdge, Qt::RightEdge, Qt::TopEdge, Qt::TopEdge | Qt::LeftEdge,
+            Qt::TopEdge | Qt::RightEdge, Qt::BottomEdge, Qt::BottomEdge | Qt::LeftEdge,
+            Qt::BottomEdge | Qt::RightEdge
+        };
+        const auto sides = edges[msg->wParam - HTLEFT];
+        if (((sides & (Qt::LeftEdge | Qt::RightEdge)) && !LunaChrome::canResize(m_window, Qt::Horizontal)) ||
+            ((sides & (Qt::TopEdge | Qt::BottomEdge)) && !LunaChrome::canResize(m_window, Qt::Vertical)))
+            return false;
+        if (result)
+            *result = 0;
+        return m_window->windowHandle()->startSystemResize(sides);
+    }
     if ((msg->message == WM_NCRBUTTONUP && msg->wParam == HTCAPTION)
         || (msg->message == WM_SYSCOMMAND && (msg->wParam & 0xfff0) == SC_KEYMENU
             && msg->lParam == VK_SPACE)) {
@@ -461,6 +521,18 @@ bool LunaFrame::nativeEventFilter(const QByteArray &eventType, void *message, qi
     }
     if (!m_nativeHitTest)
         return false;
+    if (msg->message == WM_SETCURSOR && !m_window->isMaximized()) {
+        const int hit = LOWORD(msg->lParam);
+        if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT) {
+            static const LPCWSTR cursors[] = {
+                IDC_SIZEWE, IDC_SIZEWE, IDC_SIZENS, IDC_SIZENWSE,
+                IDC_SIZENESW, IDC_SIZENS, IDC_SIZENESW, IDC_SIZENWSE
+            };
+            SetCursor(LoadCursorW(nullptr, cursors[hit - HTLEFT]));
+            *result = TRUE;
+            return true;
+        }
+    }
     if (msg->message == WM_NCLBUTTONDBLCLK && msg->wParam == HTCAPTION) {
         QTimer::singleShot(0, m_title, &LunaTitleBar::toggleMaximize);
         *result = 0;

@@ -24,6 +24,7 @@
 #include <QLCDNumber>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListView>
 #include <QMenu>
 #include <QPainter>
 #include <QPlainTextEdit>
@@ -36,11 +37,13 @@
 #include <QSplitter>
 #include <QStringList>
 #include <QStyle>
+#include <QStyledItemDelegate>
 #include <QStyleOptionButton>
 #include <QTextBrowser>
 #include <QTextEdit>
 #include <QTime>
 #include <QTimeEdit>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -169,11 +172,30 @@ void inputs(QVBoxLayout *page)
             spin->setButtonSymbols(QAbstractSpinBox::PlusMinus);
         fields->addWidget(spin, 1, i);
     }
-    fields->addWidget(new QFontComboBox, 2, 0);
+    // Loading every installed typeface while scrolling can stall the GUI.
+    // Keep family names readable and render only the selected font below.
+    auto *fonts = new QFontComboBox;
+    fonts->setItemDelegate(new QStyledItemDelegate(fonts));
+    if (auto *list = qobject_cast<QListView *>(fonts->view()))
+        list->setUniformItemSizes(true);
+    fields->addWidget(fonts, 2, 0);
     auto *number = new QDoubleSpinBox;
     number->setValue(12.75);
     number->setSingleStep(.25);
     fields->addWidget(number, 2, 1);
+    auto *sample = new QLabel("The quick brown fox jumps over the lazy dog. 0123456789");
+    sample->setObjectName("fontSample");
+    sample->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    sample->setFont(fonts->currentFont());
+    // The mouse wheel can also change the selection with the list closed.
+    auto *preview = new QTimer(sample);
+    preview->setSingleShot(true);
+    preview->setInterval(120);
+    QObject::connect(fonts, &QFontComboBox::currentFontChanged, preview, [preview] { preview->start(); });
+    QObject::connect(preview, &QTimer::timeout, fonts, [fonts, sample] {
+        sample->setFont(fonts->currentFont());
+    });
+    fields->addWidget(sample, 3, 0, 1, 2);
     page->addStretch();
 }
 

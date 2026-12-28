@@ -26,9 +26,14 @@ if [[ "$RUNNER_OS" == Linux ]]; then
 else
     archive 'https://download.qt.io/online/qtsdkrepository/mac_x64/desktop/qt6_653/qt.qt6.653.clang_64/6.5.3-0-202309260341qtbase-MacOS-MacOS_12-Clang-MacOS-MacOS_12-X86_64-ARM64.7z' d861a82acfc2015e7fb48c20087a1066e7af31932dd99ba272169b3ae4c8b386
     qt="$qtroot/6.5.3/macos"
-    target=macOS-15-arm64
+    arch=$(uname -m)
+    case "$arch" in
+        arm64) mac="an Apple Silicon Mac" ;;
+        x86_64) mac="an Intel Mac" ;;
+        *) echo "Unsupported Mac architecture: $arch" >&2; exit 1 ;;
+    esac
+    target="macOS-15-$arch"
     rpath='@executable_path/../Frameworks'
-    test "$(uname -m)" = arm64
 fi
 printf '[Paths]\nPrefix=..\n' > "$qt/bin/qt.conf"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$qt" \
@@ -99,7 +104,7 @@ EOF
         codesign --force --sign - "$lib"
     done
     codesign --force --sign - "$app"
-    printf 'Open LunaWidgetExplorer.app on an Apple Silicon Mac. Press Command+F to find a widget.\nThis app is not notarized by Apple.\n' > "$out/START.txt"
+    printf 'Open LunaWidgetExplorer.app on %s. Press Command+F to find a widget.\nThis app is not notarized by Apple.\n' "$mac" > "$out/START.txt"
     pkg="dist/$base.zip"
     zip -q -r -y "$pkg" "$base"
 fi
@@ -124,6 +129,8 @@ else
     unzip -q "$pkg" -d "$testdir"
     cd "$testdir/$base"
     codesign --verify --deep --strict LunaWidgetExplorer.app
+    lipo LunaWidgetExplorer.app/Contents/MacOS/LunaWidgetExplorer -verify_arch "$arch"
+    lipo LunaWidgetExplorer.app/Contents/MacOS/styles/libluna.* -verify_arch "$arch"
     DYLD_PRINT_LIBRARIES=1 QT_QPA_PLATFORM=offscreen QT_DEBUG_PLUGINS=1 \
         ./LunaWidgetExplorer.app/Contents/MacOS/LunaWidgetExplorer --check > "$RUNNER_TEMP/test.log" 2>&1 || {
         tail -80 "$RUNNER_TEMP/test.log"

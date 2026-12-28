@@ -17,7 +17,7 @@ from the [screenshots](../README.md).
 
 ## Standalone Explorer
 
-The 1.3.1 Explorer packages include dynamically linked Qt Base 6.5.3 libraries
+The 1.3.2 Explorer packages include dynamically linked Qt Base 6.5.3 libraries
 and platform plugins under LGPLv3. See the [Qt notice](../packaging/explorer/Qt-NOTICE.txt),
 [license texts and third-party notices](../packaging/explorer/licenses/) and
 [corresponding Qt Base source](https://download.qt.io/archive/qt/6.5/6.5.3/submodules/qtbase-everywhere-src-6.5.3.tar.xz).

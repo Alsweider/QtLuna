@@ -1,6 +1,11 @@
 name: Qt Widgets on Linux and macOS
 on:
   workflow_dispatch:
+    inputs:
+      include_intel:
+        description: Include an Intel Mac
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'CMakeLists.txt'
@@ -23,7 +28,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15"]') }}
+        os: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' ||
+              inputs.include_intel && '["ubuntu-24.04","macos-15","macos-15-intel"]' ||
+              '["ubuntu-24.04","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
@@ -37,11 +45,27 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qt6-base-dev qt6-qpa-plugins xvfb xauth zip
-      - name: Install Qt Widgets on macOS
-        if: runner.os == 'macOS'
+      - name: Install Qt Widgets on Apple Silicon
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: |
           brew install qtbase
           echo "CMAKE_PREFIX_PATH=$(brew --prefix qtbase)" >> "$GITHUB_ENV"
+      - name: Install Qt Widgets on Intel macOS
+        if: runner.os == 'macOS' && runner.arch == 'X64'
+        run: |
+          qt="$RUNNER_TEMP/qt-6.12.1"
+          mkdir -p "$qt"
+          cd "$qt"
+          curl -fsSL --retry 3 --max-time 150 -o qtbase.7z 'https://download.qt.io/online/qtsdkrepository/mac_x64/desktop/qt6_6121/qt6_6121/qt.qt6.6121.clang_64/6.12.1-0-202611180803qtbase-MacOS-MacOS_26-Clang-MacOS-MacOS_26-X86_64-ARM64.7z'
+          echo 'e62976c77ce878b1aa04eac204a5e77eafe08cba7aae7fbf545f00b7df12978c  qtbase.7z' | shasum -a 256 -c -
+          if command -v 7zz >/dev/null; then
+            7zz x -y qtbase.7z
+          else
+            7z x -y qtbase.7z
+          fi
+          printf '[Paths]\nPrefix=..\n' > "$qt/bin/qt.conf"
+          test "$("$qt/bin/qmake" -query QT_VERSION)" = 6.12.1
+          echo "CMAKE_PREFIX_PATH=$qt" >> "$GITHUB_ENV"
       - name: Build native plugin and examples
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLUNA_BUILD_TESTS=ON
@@ -75,9 +99,14 @@ jobs:
             test "$(uname -m)" = x86_64
             destination="Extract the styles folder next to your Qt application executable."
           else
-            qt=$(PKG_CONFIG_PATH="$(brew --prefix qtbase)/lib/pkgconfig" pkg-config --modversion Qt6Core)
-            platform=macOS-15-arm64
-            test "$(uname -m)" = arm64
+            arch=$(uname -m)
+            [[ "$arch" == arm64 || "$arch" == x86_64 ]]
+            if [[ "$arch" == x86_64 ]]; then
+              qt=$("$CMAKE_PREFIX_PATH/bin/qmake" -query QT_VERSION)
+            else
+              qt=$(PKG_CONFIG_PATH="$CMAKE_PREFIX_PATH/lib/pkgconfig" pkg-config --modversion Qt6Core)
+            fi
+            platform="macOS-15-$arch"
             destination="For a Qt app you build, copy styles into Contents/PlugIns before signing the app."
           fi
           [[ "$qt" =~ ^6\.[0-9]+\.[0-9]+$ ]]
@@ -88,6 +117,7 @@ jobs:
           if [[ "$RUNNER_OS" == Linux ]]; then
             ldd "$plugin"
           else
+            lipo "$plugin" -verify_arch "$arch"
             otool -L "$plugin"
           fi
           name="QtLuna-$version-Qt$qt-$platform.zip"

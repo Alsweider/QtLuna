@@ -33,7 +33,7 @@ shared styles folder. [Installation and downloads](../README.md#install)
 
 ## Compatibility
 
-The published 1.3.1 plugins were tested with the following Qt runtimes.
+The published 1.3.2 plugins were tested with the following Qt runtimes.
 
 | System | Built with | Additional versions tested |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ The published 1.3.1 plugins were tested with the following Qt runtimes.
 | Windows x64, MSVC | Qt 6.5.3 | 6.8.7, 6.10.3, 6.12.1 |
 | Ubuntu 24.04 x64 | Qt 6.4.2 | — |
 | macOS 15 on Apple Silicon | Homebrew Qt 6.12.1 | — |
+| macOS 15 on Intel | Qt 6.12.1 | — |
 
 The standalone Explorer bundles Qt 6.5.3 on all three platforms.
 These figures describe the published binaries. Source builds use your selected Qt kit.
@@ -75,12 +76,15 @@ See [form preview and troubleshooting](usage.md#preview-a-form-in-qt-creator).
 ## Tests
 
 `LunaFrameCheck` checks frame geometry, style changes, input and form preview isolation.
-`LunaExplorerCheck` exercises the 14 catalogue pages, including disabled and right-to-left layouts.
+On Windows it checks that dragging each edge and corner starts the matching resize operation.
+`LunaExplorerCheck` exercises the 14 catalogue pages, including the font preview,
+disabled controls and right-to-left layouts.
 The second test requires the examples. Run both on a desktop to exercise the native window system.
 
 On a headless machine, set `QT_QPA_PLATFORM=offscreen` for CTest. This skips native
 Windows input checks, including double-clicking the title bar. Use the normal Windows
-platform for those checks. Set `QT_DEBUG_PLUGINS=1` to diagnose plugin loading.
+platform for those checks. The offscreen test exercises the fallback for systems
+without native resizing. Set `QT_DEBUG_PLUGINS=1` to diagnose plugin loading.
 
 For a visual comparison, run `LunaWidgetExplorer --screenshots` and
 `LunaControls --screenshots` in an empty directory on a desktop with the same fonts,

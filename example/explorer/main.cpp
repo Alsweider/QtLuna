@@ -235,6 +235,20 @@ public:
                     missing.remove(QString::fromLatin1(child->metaObject()->className()));
             };
             countWidgets(page);
+            if (auto *fonts = page->findChild<QFontComboBox *>()) {
+                auto *sample = page->findChild<QLabel *>("fontSample");
+                if (!sample || !qobject_cast<QStyledItemDelegate *>(fonts->itemDelegate()))
+                    return false;
+                if (fonts->count() > 1) {
+                    fonts->setCurrentIndex(0);
+                    fonts->setCurrentIndex(fonts->count() - 1);
+                    QEventLoop loop;
+                    QTimer::singleShot(200, &loop, &QEventLoop::quit);
+                    loop.exec();
+                    if (sample->font().family() != fonts->currentFont().family())
+                        return false;
+                }
+            }
             if (auto *splash = page->findChild<QPushButton *>("splashSample")) {
                 splash->click();
                 qApp->processEvents();

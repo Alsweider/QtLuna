@@ -6,6 +6,10 @@ on:
         description: Build Ubuntu only
         type: boolean
         default: false
+      include_intel:
+        description: Include an Intel Mac when building for macOS
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.linux_only && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15"]') }}
+        os: >-
+          ${{ fromJSON(inputs.linux_only && '["ubuntu-24.04"]' ||
+              inputs.include_intel && '["ubuntu-24.04","macos-15","macos-15-intel"]' ||
+              '["ubuntu-24.04","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
