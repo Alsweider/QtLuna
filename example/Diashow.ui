@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>Diashow</class>
+ <widget class="QMainWindow" name="Diashow">
+  <property name="geometry"><rect><x>0</x><y>0</y><width>374</width><height>342</height></rect></property>
+  <property name="windowTitle"><string>Slide Show Properties</string></property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="mainLayout">
+    <property name="spacing"><number>10</number></property>
+    <item>
+     <widget class="QTabWidget" name="tabs">
+      <widget class="QWidget" name="general">
+       <attribute name="title"><string>Playback</string></attribute>
+       <layout class="QVBoxLayout" name="generalLayout">
+        <item>
+         <widget class="QGroupBox" name="timing">
+          <property name="title"><string>Slide transition</string></property>
+          <layout class="QGridLayout" name="timingLayout">
+           <item row="0" column="0"><widget class="QLabel" name="intervalLabel"><property name="text"><string>Interval in seconds:</string></property></widget></item>
+           <item row="0" column="1"><widget class="QSpinBox" name="seconds"><property name="minimum"><number>1</number></property><property name="maximum"><number>30</number></property><property name="value"><number>5</number></property></widget></item>
+           <item row="1" column="0" colspan="2"><widget class="QSlider" name="interval"><property name="minimum"><number>1</number></property><property name="maximum"><number>30</number></property><property name="value"><number>5</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="tickPosition"><enum>QSlider::TicksBelow</enum></property><property name="tickInterval"><number>1</number></property></widget></item>
+           <item row="2" column="0"><widget class="QLabel" name="transitionLabel"><property name="text"><string>Transition:</string></property></widget></item>
+           <item row="2" column="1"><widget class="QComboBox" name="transition">
+            <item><property name="text"><string>Fade</string></property></item>
+            <item><property name="text"><string>Slide in from left</string></property></item>
+            <item><property name="text"><string>None</string></property></item>
+           </widget></item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="sequence">
+          <property name="title"><string>Order</string></property>
+          <layout class="QVBoxLayout" name="sequenceLayout">
+           <item><widget class="QRadioButton" name="ordered"><property name="text"><string>Sort by file name</string></property><property name="checked"><bool>true</bool></property></widget></item>
+           <item><widget class="QRadioButton" name="randomOrder"><property name="text"><string>Shuffle pictures</string></property></widget></item>
+          </layout>
+         </widget>
+        </item>
+        <item><widget class="QCheckBox" name="repeat"><property name="text"><string>Repeat slide show after the last picture</string></property><property name="checked"><bool>true</bool></property></widget></item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="display">
+       <attribute name="title"><string>Display</string></attribute>
+       <layout class="QVBoxLayout" name="displayLayout">
+        <item><widget class="QGroupBox" name="size"><property name="title"><string>Picture size</string></property>
+         <layout class="QVBoxLayout" name="sizeLayout">
+          <item><widget class="QRadioButton" name="fit"><property name="text"><string>Fit to window</string></property><property name="checked"><bool>true</bool></property></widget></item>
+          <item><widget class="QRadioButton" name="actual"><property name="text"><string>Show at actual size</string></property></widget></item>
+         </layout></widget></item>
+        <item><widget class="QCheckBox" name="captions"><property name="text"><string>Show file names below pictures</string></property></widget></item>
+        <item><widget class="QCheckBox" name="date"><property name="enabled"><bool>false</bool></property><property name="text"><string>Include date taken</string></property></widget></item>
+        <item><spacer name="stretch"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property></spacer></item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+    <item><layout class="QHBoxLayout" name="buttons">
+     <item><spacer name="leftSpace"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>30</width><height>20</height></size></property></spacer></item>
+     <item><widget class="QPushButton" name="ok"><property name="text"><string>OK</string></property><property name="default"><bool>true</bool></property></widget></item>
+     <item><widget class="QPushButton" name="cancel"><property name="text"><string>Cancel</string></property></widget></item>
+    </layout></item>
+   </layout>
+  </widget>
+ </widget>
+ <resources/>
+ <connections>
+  <connection><sender>seconds</sender><signal>valueChanged(int)</signal><receiver>interval</receiver><slot>setValue(int)</slot><hints/></connection>
+  <connection><sender>interval</sender><signal>valueChanged(int)</signal><receiver>seconds</receiver><slot>setValue(int)</slot><hints/></connection>
+  <connection><sender>captions</sender><signal>toggled(bool)</signal><receiver>date</receiver><slot>setEnabled(bool)</slot><hints/></connection>
+  <connection><sender>ok</sender><signal>clicked()</signal><receiver>Diashow</receiver><slot>close()</slot><hints/></connection>
+  <connection><sender>cancel</sender><signal>clicked()</signal><receiver>Diashow</receiver><slot>close()</slot><hints/></connection>
+ </connections>
+</ui>

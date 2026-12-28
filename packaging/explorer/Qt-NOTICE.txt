@@ -1,0 +1,16 @@
+Luna Widget Explorer uses Qt Base 6.5.3, copyright The Qt Company Ltd.
+and other contributors. Qt is dynamically linked under the GNU Lesser
+General Public License version 3. See licenses/LGPL-3.0-only.txt and
+licenses/GPL-3.0-only.txt for the license terms.
+
+The complete corresponding Qt Base source code is available free of charge at
+https://download.qt.io/archive/qt/6.5/6.5.3/submodules/qtbase-everywhere-src-6.5.3.tar.xz
+SHA-256  df2f4a230be4ea04f9798f2c19ab1413a3b8ec6a80bef359f50284235307b546
+
+You may replace the Qt libraries with compatible modified versions and
+reverse engineer the application to debug those modifications. Replace the
+libraries and Qt plugins in the extracted folder or the macOS app bundle
+before signing your modified copy. Third-party notices are in licenses/.
+
+The FreeType Project (www.freetype.org) is used under the FreeType License.
+QtLuna and the Explorer are covered by the separate LICENSE file.

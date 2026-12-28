@@ -1,0 +1,39 @@
+name: Portable Luna Widget Explorer
+on:
+  workflow_dispatch:
+    inputs:
+      linux_only:
+        description: Build Ubuntu only
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  explorer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.linux_only && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux build and display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgl-dev libegl1 libgl1 libx11-xcb1 libxcb-util1 libxrender1 libfontconfig1 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxi6 libxcb-glx0 libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 libxcb-randr0 libxcb-shape0 libsm6 xvfb xauth p7zip-full
+      - name: Build, package and run the extracted Explorer
+        shell: bash
+        run: bash packaging/explorer/package.sh
+      - name: Save tested desktop archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Explorer-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1

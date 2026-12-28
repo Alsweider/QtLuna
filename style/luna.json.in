@@ -1,0 +1,9 @@
+{
+    "Keys": [ "Luna", "Luna-Frame" ],
+    "Name": "Luna Style for Qt",
+    "Description": "Windows XP Luna look for Qt Widgets",
+    "Version": "@PROJECT_VERSION@",
+    "Author": "Alsweider",
+    "Copyright": "Copyright (c) 2026 Alsweider",
+    "License": "BSD-3-Clause"
+}

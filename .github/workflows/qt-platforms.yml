@@ -1,0 +1,119 @@
+name: Qt Widgets on Linux and macOS
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'style/**'
+      - 'frame/**'
+      - 'example/**'
+      - 'tests/**'
+      - '.github/workflows/qt-platforms.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  widgets:
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
+    concurrency:
+      group: qt-widgets-${{ github.event.number || github.run_id }}-${{ matrix.os }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Qt Widgets on Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qt6-base-dev qt6-qpa-plugins xvfb xauth zip
+      - name: Install Qt Widgets on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install qtbase
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix qtbase)" >> "$GITHUB_ENV"
+      - name: Build native plugin and examples
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLUNA_BUILD_TESTS=ON
+          cmake --build build --parallel 3
+      - name: Load the plugin and check widgets, previews and window states
+        run: |
+          ctest --test-dir build --output-on-failure
+          cd build/example
+          if [ -x ./LunaControls ]; then
+            ./LunaControls --screenshots
+          else
+            ./LunaControls.app/Contents/MacOS/LunaControls --screenshots
+          fi
+          test -s Audio.png
+          test -s Sounds.png
+      - name: Check window interactions on X11
+        if: github.event_name == 'pull_request'
+        run: QT_QPA_PLATFORM=xcb xvfb-run -a ctest --test-dir build -R '^LunaFrameCheck$' --output-on-failure
+      - name: Test the packaged plugin
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' build/CMakeCache.txt)
+          test -n "$version"
+          mkdir -p package/styles dist
+          cp LICENSE package/
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            qt=$(qmake6 -query QT_VERSION)
+            platform=Ubuntu-24.04-x64
+            test "$(uname -m)" = x86_64
+            destination="Extract the styles folder next to your Qt application executable."
+          else
+            qt=$(PKG_CONFIG_PATH="$(brew --prefix qtbase)/lib/pkgconfig" pkg-config --modversion Qt6Core)
+            platform=macOS-15-arm64
+            test "$(uname -m)" = arm64
+            destination="For a Qt app you build, copy styles into Contents/PlugIns before signing the app."
+          fi
+          [[ "$qt" =~ ^6\.[0-9]+\.[0-9]+$ ]]
+          plugin=$(find build/plugins/styles -type f \( -name '*luna*.so' -o -name '*luna*.dylib' \))
+          test -f "$plugin"
+          cp "$plugin" package/styles/
+          file "$plugin"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            ldd "$plugin"
+          else
+            otool -L "$plugin"
+          fi
+          name="QtLuna-$version-Qt$qt-$platform.zip"
+          printf '%s\n' "QtLuna $version for $platform (Qt $qt)" "" "$destination" \
+            "Launch your app with -style luna-frame for the full look or -style luna for controls only." \
+            > package/INSTALL.txt
+          (cd package && zip -q "../dist/$name" styles/* LICENSE INSTALL.txt)
+          unzip -q "dist/$name" -d "$RUNNER_TEMP/qt-luna"
+          export QT_PLUGIN_PATH="$RUNNER_TEMP/qt-luna"
+          cd "$RUNNER_TEMP"
+          QT_DEBUG_PLUGINS=1 "$GITHUB_WORKSPACE/build/LunaFrameCheck" > package-test.log 2>&1 || {
+            tail -80 package-test.log
+            exit 1
+          }
+          grep -F 'qt-luna/styles/' package-test.log | grep -i luna
+          tail -10 package-test.log
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            QT_QPA_PLATFORM=xcb xvfb-run -a "$GITHUB_WORKSPACE/build/LunaFrameCheck"
+          fi
+          cd "$GITHUB_WORKSPACE"
+          shasum -a 256 "dist/$name"
+      - name: Save the tested ZIP
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: QtLuna-${{ matrix.os }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 1

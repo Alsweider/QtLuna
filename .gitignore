@@ -54,3 +54,11 @@ compile_commands.json
 *creator.user*
 
 *_qmlcache.qrc
+
+# Local CMake and Qt Creator settings
+/build/
+/cmake-build-*/
+/.qtcreator/
+*.user
+*.user.*
+CMakeUserPresets.json
